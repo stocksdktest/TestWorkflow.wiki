@@ -33,7 +33,13 @@
                 * https://github.com/stocksdktest/AndroidTestRunner
                 * https://github.com/stocksdktest/IOSTestRunner
             * drone构建过程的配置：https://github.com/stocksdktest/AndroidTestRunner/blob/master/.drone.yml
-            * TODO：@欧阳  介绍对应项目的分支管理
+            * 分支管理，Android同IOS，下面以AndroidTestRunner为例。假设SDK版本分别为v1,v2..vi..
+                1. 测试人员 fork  AndroidTestRunner代码到自己仓库并clone到本地;
+                2. 对于SDK vi接口，测试人员编写符合测试框架规范的测试用例代码`com.chi.ssetest.cases.*java`;
+                3. 本地IDE编译通过后将测试用例代码Cases vi提交到GitHub上，并发起Pull Request;
+                4. 核审人员merge合规范的代码并给该版本打上一个`tag;`
+                5. 自动触发或由Airflow Operator触发Drone CI根据选择的tag执行构建pipeline，完成代码构建和打包APK vij的过程（SDK Vi的第j版本APK）;
+                6. 测试人员通过Web UI或直接编写Python代码定义测试计划脚本vij，并提交到Airflow引擎中，Airflow Scheduler驱动Airflow Worker按工作流执行测试任务。            
     * 测试任务的管理与调度
         * 基于 Airflow
         * https://github.com/stocksdktest/TestWorkflow
@@ -41,4 +47,7 @@
             * 其中 Workflow 通过一个 DAG 图描述，图中的每个节点 Airflow 中称之为 operator
             * 每个 operator 在初始化时指定对应的 queue，每个 Airflow worker 会监听特定的 queue，通过这种机制来实现任务的调度
             * AndroidRunnerOperator & IOSRunnerOperator 基本上就是通过 ssh 的形式启动对应平台上的应用，并传入 TestRunnerConfig，阻塞等待直至应用运行完成
-        * TODO：@欧阳 介绍前端页面提交任务是怎么生成测试任务的
+        * 前端页面提交测试任务的生成：
+             * 在`TestWorkflow.dag`文件夹中存放多个测试计划类型的脚本模板，模板预定义了测试任务的DAG组成结构，如组成DAG的Operator类型和依赖结构。DAG模板和Operator的更详细说明可以见[DAG-Design](https://github.com/stocksdktest/TestWorkflow/blob/dev/DAG-Design.md)
+             * 前端选择测试计划类型和测试用例参数，通过Airflow的RESTful接口将参数传递给类型对应的DAG脚本并触发测试任务的执行：https://airflow.apache.org/docs/stable/rest-api-ref，接口返回测试任务的计划调度时间T1，T1将作为JobID作为前端检索测试结果的索引
+             *DAG脚本解析传入的参数为RunnerConfig和Operator的参数
