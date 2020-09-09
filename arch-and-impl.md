@@ -45,9 +45,12 @@
         * https://github.com/stocksdktest/TestWorkflow
         * Workflow 代表一次测试任务，通过 RunnerConfig 描述测试任务的配置
             * 其中 Workflow 通过一个 DAG 图描述，图中的每个节点 Airflow 中称之为 operator
-            * 每个 operator 在初始化时指定对应的 queue，每个 Airflow worker 会监听特定的 queue，通过这种机制来实现任务的调度
+            * 每个 operator 在初始化时指定对应的 queue，每个 Airflow worker 会监听特定的 queue，通过这种机制来实现任务的调度，目前有三个 queue（android, osx, worker），可分为两类：
+                * 其中 android & osx 这两个 queue 对应的 worker `以 sidecar 的形式被 k8s-sidecar-injector 注入到对应的虚拟机进程所处的 pod 中`, 因此这类 worker 的并发任务处理能力与虚拟机数量一一对应
+                * 对于 worker 这个 queue，目前只有一个 pod 监听，但采用多进程的方式，多进程可并发地处理任务
+                * 除了 AndroidRunnerOperator & IOSRunnerOperator，其他的 operator 都是被提交到 worker 这个 queue 中被调度执行
             * AndroidRunnerOperator & IOSRunnerOperator 基本上就是通过 ssh 的形式启动对应平台上的应用，并传入 TestRunnerConfig，阻塞等待直至应用运行完成
         * 前端页面提交测试任务的生成：
              * 在`TestWorkflow.dag`文件夹中存放多个测试计划类型的脚本模板，模板预定义了测试任务的DAG组成结构，如组成DAG的Operator类型和依赖结构。DAG模板和Operator的更详细说明可以见[DAG-Design](https://github.com/stocksdktest/TestWorkflow/blob/dev/DAG-Design.md)
-             * 前端选择测试计划类型和测试用例参数，通过Airflow的RESTful接口将参数传递给类型对应的DAG脚本并触发测试任务的执行：https://airflow.apache.org/docs/stable/rest-api-ref，接口返回测试任务的计划调度时间T1，T1将作为JobID作为前端检索测试结果的索引
-             *DAG脚本解析传入的参数为RunnerConfig和Operator的参数
+             * 前端选择测试计划类型和测试用例参数，通过Airflow的RESTful接口将参数传递给类型对应的DAG脚本并触发测试任务的执行：https://airflow.apache.org/docs/stable/rest-api-ref ,接口返回测试任务的计划调度时间T1，T1将作为JobID作为前端检索测试结果的索引
+             * DAG 脚本解析传入的参数为RunnerConfig和Operator的参数
